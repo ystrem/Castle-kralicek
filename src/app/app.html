@@ -83,6 +83,7 @@
         <div class="mt-7 flex flex-wrap items-center justify-center gap-3.5">
           <button
             type="button"
+            data-gp-primary
             (click)="enterLobby()"
             class="comic-btn px-9 py-4 rounded-2xl bg-[#e54337] text-white font-display font-bold text-xl sm:text-2xl flex items-center gap-2 whitespace-nowrap"
           >
@@ -136,14 +137,19 @@
           Vyber partu králíčků (1–4 hráči)
         </h1>
 
-        <button
-          type="button"
-          (click)="openArmory()"
-          class="comic-btn px-3.5 py-1.5 rounded-xl bg-[#f5b324] text-[#1e1410] font-display font-semibold text-sm flex items-center gap-1.5 whitespace-nowrap"
-        >
-          <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">shield</mat-icon>
-          Zbrojnice
-        </button>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="px-3 py-1.5 rounded-xl bg-[#241914] border-2 border-[#1e1410] font-display text-sm text-[#facc15] tabular-nums whitespace-nowrap">
+            Zlato: {{ save.state().gold }}
+          </div>
+          <button
+            type="button"
+            (click)="openArmory()"
+            class="comic-btn px-3.5 py-1.5 rounded-xl bg-[#f5b324] text-[#1e1410] font-display font-semibold text-sm flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">shield</mat-icon>
+            Zbrojnice
+          </button>
+        </div>
       </header>
 
       <main class="flex-1 min-h-0 overflow-y-auto comic-scroll p-4 sm:p-6 max-w-[1320px] w-full mx-auto flex flex-col gap-5">
@@ -158,18 +164,14 @@
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="font-display font-bold text-sm">Pozice {{ slot.slotIndex + 1 }}</span>
-                @if (slot.slotIndex === 0) {
-                  <span class="text-xs font-bold text-[#b91c1c]">Hráč 1 (WASD)</span>
-                } @else {
-                  <button
-                    type="button"
-                    (click)="cycleSlotControl(slot.slotIndex)"
-                    class="comic-btn px-2.5 py-1 rounded-lg text-xs font-display font-bold"
-                    [class]="slot.control === 'p2' ? 'bg-[#2e95e8] text-white' : slot.control === 'ai' ? 'bg-[#22c55e] text-[#1e1410]' : 'bg-[#6b7280] text-white'"
-                  >
-                    {{ controlLabel(slot.control) }}
-                  </button>
-                }
+                <button
+                  type="button"
+                  (click)="cycleSlotControl(slot.slotIndex)"
+                  class="comic-btn px-2.5 py-1 rounded-lg text-xs font-display font-bold whitespace-nowrap"
+                  [class]="controlBadgeClass(slot.control)"
+                >
+                  {{ controlLabel(slot.control) }}
+                </button>
               </div>
 
               @if (slot.control !== 'off') {
@@ -222,27 +224,20 @@
         <section class="parchment-panel rounded-3xl p-5">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 class="font-display font-bold text-xl text-[#2b1d14]">Hratelní hrdinové – Panáčci králíčci</h2>
-            @if (!save.state().unlockedHeroes.includes('pink')) {
-              <button
-                type="button"
-                (click)="buyPinkHero()"
-                [disabled]="save.state().gold < 1000"
-                class="comic-btn px-3.5 py-1.5 rounded-xl bg-[#ec6ea8] text-[#1e1410] font-display font-bold text-xs flex items-center gap-1 tabular-nums"
-              >
-                <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">lock_open</mat-icon>
-                Odemknout Růžového (1000 zlata)
-              </button>
-            }
+            <span class="text-xs font-bold text-[#6e452b] tabular-nums">
+              Odemčeno: {{ save.state().unlockedHeroes.length }}/{{ heroes.length }}
+            </span>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
             @for (h of heroes; track h.id) {
               @let unlocked = save.state().unlockedHeroes.includes(h.id);
+              @let price = h.cost ?? 0;
               <div
-                class="rounded-2xl p-3 border-2 border-[#1e1410]"
+                class="rounded-2xl p-3 border-2 border-[#1e1410] flex flex-col gap-1"
                 [class]="unlocked ? 'bg-[#fffaf0]' : 'bg-[#d6c9ae]'"
               >
-                <div class="flex items-center gap-2 mb-1.5">
+                <div class="flex items-center gap-2 mb-0.5">
                   <span
                     class="w-6 h-6 rounded-lg border-2 border-[#1e1410] shrink-0"
                     [style.backgroundColor]="unlocked ? h.color : '#6b7280'"
@@ -250,10 +245,21 @@
                   <div class="font-display font-bold text-sm leading-tight truncate">{{ h.name }}</div>
                 </div>
                 <div class="text-[11px] font-bold text-[#6e452b]">{{ h.weaponName }}</div>
-                <div class="text-[11px] font-bold text-[#1d4ed8] mt-1">{{ h.magicName }}</div>
-                <p class="text-[11px] text-[#3a2214] mt-1 leading-snug">
+                <div class="text-[11px] font-bold text-[#1d4ed8]">{{ h.magicName }}</div>
+                <p class="text-[11px] text-[#3a2214] leading-snug mb-1">
                   {{ unlocked ? h.magicDesc : h.unlockHint }}
                 </p>
+                @if (!unlocked && price > 0) {
+                  <button
+                    type="button"
+                    (click)="buyHero(h.id)"
+                    [disabled]="save.state().gold < price"
+                    class="comic-btn mt-auto w-full py-2 rounded-xl bg-[#f5b324] text-[#1e1410] font-display font-bold text-xs flex items-center justify-center gap-1 tabular-nums"
+                  >
+                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">lock_open</mat-icon>
+                    Koupit za {{ price }} zlata
+                  </button>
+                }
               </div>
             }
           </div>
@@ -261,11 +267,27 @@
 
         <!-- Action Footer -->
         <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div class="text-xs font-bold text-[#f5e7c9]/85">
-            Hráč 1: WASD + J (útok) / K (silný, ježek) / L (magie) / Mezerník (skok) / U (štít) / E (akce) · Hráč 2: Šipky + Z/X/C/Shift
+          <div class="text-xs font-bold text-[#f5e7c9]/90 space-y-1">
+            <div class="flex items-center gap-1.5 text-[#facc15]">
+              <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">sports_esports</mat-icon>
+              <span>
+                @if (connectedPads() > 0) {
+                  Připojené gamepady: {{ connectedPads() }} (fungují automaticky i pro 1–4 hráče!)
+                } @else {
+                  Podpora gamepadu: připoj ovladač (Xbox/PS) a stiskni tlačítko
+                }
+              </span>
+            </div>
+            <div>
+              Klávesnice: WASD + J (útok) / K (silný, ježek) / L (magie) / Mezerník (skok) / U (štít) / E (akce) / R (roh)
+            </div>
+            <div>
+              Menu i hra: Páčka/D-Pad (výběr), A (potvrdit / útok), B (zpět / skok), X (zbrojnice / silný), LB·RB (přepínat), Start (pauza / start)
+            </div>
           </div>
           <button
             type="button"
+            data-gp-primary
             (click)="quickPlay()"
             class="comic-btn px-8 py-3.5 rounded-2xl bg-[#22c55e] text-[#1e1410] font-display font-bold text-xl flex items-center gap-2 whitespace-nowrap ml-auto"
           >
@@ -352,6 +374,7 @@
         <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
           <button
             type="button"
+            data-gp-primary
             (click)="advanceCutscene()"
             class="comic-btn px-8 py-3 rounded-2xl bg-[#e54337] text-white font-display font-bold text-lg flex items-center justify-center gap-2"
           >
@@ -388,6 +411,7 @@
       (exitToMap)="onExitGame($event)"
       (exitToTitle)="quitToTitle()"
       (showEnding)="onShowEnding()"
+      (menuOpenChange)="gameMenuOpen.set($event)"
     />
   }
 }

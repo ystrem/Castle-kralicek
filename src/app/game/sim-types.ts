@@ -4,6 +4,7 @@ import {
   MapDef,
   PetId,
   PickupKind,
+  PlayerControl,
   RelicId,
   WeaponId,
 } from './models';
@@ -15,7 +16,7 @@ export const GRAVITY = 1580;
 export interface FighterPlayer {
   id: number;
   slot: number;
-  control: 'p1' | 'p2' | 'ai';
+  control: Exclude<PlayerControl, 'off'>;
   heroId: HeroId;
   x: number;
   z: number;

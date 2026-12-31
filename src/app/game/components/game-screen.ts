@@ -44,7 +44,7 @@ import { SaveStore } from '../save';
                   class="w-9 h-9 rounded-lg border-2 border-[#1e1410] flex items-center justify-center font-display font-bold text-sm text-white shrink-0 relative"
                   [style.backgroundColor]="pl.color"
                 >
-                  {{ pl.control === 'p1' ? 'H1' : pl.control === 'p2' ? 'H2' : 'AI' }}
+                  {{ controlTag(pl.control) }}
                   @if (pl.buffTimer > 0) {
                     <span class="absolute -top-2 -right-2 text-[10px] px-1 rounded bg-[#f5b324] text-[#1e1410] border border-[#1e1410] font-bold">💪</span>
                   }
@@ -205,20 +205,27 @@ import { SaveStore } from '../save';
         }
 
         <!-- Desktop Compact Controls Strip -->
-        <div class="pointer-events-none hidden md:flex items-center gap-3 absolute bottom-2 left-3 text-[11px] font-bold text-[#fef7e6]/85 bg-[#1b1411]/70 px-3 py-1 rounded-lg">
-          <span>Pohyb: WASD</span>
+        <div class="pointer-events-none hidden md:flex items-center gap-2.5 absolute bottom-2 left-3 text-[11px] font-bold text-[#fef7e6]/85 bg-[#1b1411]/75 px-3 py-1 rounded-lg">
+          <span>Pohyb: WASD / Páčka</span>
           <span>·</span>
-          <span>Útok: J</span>
+          <span>Útok: J / A</span>
           <span>·</span>
-          <span>Silný / Ježek: K</span>
+          <span>Silný: K / X</span>
           <span>·</span>
-          <span>Magie: L</span>
+          <span>Magie: L / Y</span>
           <span>·</span>
-          <span>Skok: Mezerník</span>
+          <span>Skok: Mez. / B</span>
           <span>·</span>
-          <span>Štít: U</span>
+          <span>Štít: U / LB</span>
           <span>·</span>
-          <span>Akce: E</span>
+          <span>Akce: E / RB</span>
+          @if (h.gamepadsConnected > 0) {
+            <span>·</span>
+            <span class="text-[#4ade80] flex items-center gap-0.5">
+              <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">sports_esports</mat-icon>
+              {{ h.gamepadsConnected }}
+            </span>
+          }
         </div>
 
         <!-- Mobile / Tablet Touch Controls -->
@@ -312,6 +319,8 @@ import { SaveStore } from '../save';
               <div class="flex flex-col gap-2.5 pt-2">
                 <button
                   type="button"
+                  data-gp-resume
+                  data-gp-primary
                   (click)="togglePause()"
                   class="comic-btn w-full py-3 rounded-2xl bg-[#22c55e] text-[#1e1410] font-display font-bold text-lg flex items-center justify-center gap-2"
                 >
@@ -396,6 +405,7 @@ import { SaveStore } from '../save';
                 @if (h.status === 'victory' && h.mapId === 11) {
                   <button
                     type="button"
+                    data-gp-primary
                     (click)="showEnding.emit()"
                     class="comic-btn flex-1 py-3 rounded-2xl bg-[#ec6ea8] text-[#1e1410] font-display font-bold text-base flex items-center justify-center gap-1.5"
                   >
@@ -405,6 +415,7 @@ import { SaveStore } from '../save';
                 } @else {
                   <button
                     type="button"
+                    data-gp-primary
                     (click)="restart()"
                     class="comic-btn flex-1 py-3 rounded-2xl bg-[#f5b324] text-[#1e1410] font-display font-bold text-base flex items-center justify-center gap-1.5"
                   >
@@ -444,20 +455,39 @@ export class GameScreen implements AfterViewInit, OnDestroy {
   readonly exitToMap = output<boolean>();
   readonly exitToTitle = output<void>();
   readonly showEnding = output<void>();
+  readonly menuOpenChange = output<boolean>();
 
   readonly save = inject(SaveStore);
   private readonly audio = inject(GameAudio);
 
   readonly hud = signal<HudSnapshot | null>(null);
   private engine: GameEngine | null = null;
+  private lastMenuOpen = false;
 
   hasHorn(): boolean {
     return (this.hud()?.relics ?? []).includes('horn');
   }
 
+  controlTag(ctrl: HudSnapshot['players'][number]['control']): string {
+    if (ctrl === 'p1') return 'H1';
+    if (ctrl === 'p2') return 'H2';
+    if (ctrl === 'pad1') return 'O1';
+    if (ctrl === 'pad2') return 'O2';
+    if (ctrl === 'pad3') return 'O3';
+    if (ctrl === 'pad4') return 'O4';
+    return 'AI';
+  }
+
   ngAfterViewInit(): void {
     this.engine = new GameEngine(
-      (snap) => this.hud.set(snap),
+      (snap) => {
+        this.hud.set(snap);
+        const menuOpen = snap.status !== 'playing';
+        if (menuOpen !== this.lastMenuOpen) {
+          this.lastMenuOpen = menuOpen;
+          this.menuOpenChange.emit(menuOpen);
+        }
+      },
       (evt) => this.onStageFinish(evt),
     );
     this.engine.attach(this.canvasRef.nativeElement);
@@ -467,6 +497,7 @@ export class GameScreen implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.engine?.detach();
     this.engine = null;
+    this.menuOpenChange.emit(false);
   }
 
   private onStageFinish(evt: StageFinishEvent): void {

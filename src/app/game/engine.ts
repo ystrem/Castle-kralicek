@@ -12,6 +12,7 @@ import {
   HudSnapshot,
   MapDef,
   PetId,
+  PlayerControl,
   PlayerSlotConfig,
   RelicId,
   SaveData,
@@ -76,6 +77,9 @@ export class GameEngine {
 
   private keys = new Set<string>();
   private justPressed = new Set<string>();
+  private prevPadButtons = new Map<number, boolean[]>();
+  private padJustPressed = new Map<number, Set<number>>();
+  private connectedPadsCount = 0;
   private touch: TouchInputState = {
     dx: 0,
     dz: 0,
@@ -144,6 +148,9 @@ export class GameEngine {
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('keydown', this.handleKeyDown, { passive: false });
     window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('gamepadconnected', this.handleGamepadChange);
+    window.addEventListener('gamepaddisconnected', this.handleGamepadChange);
+    this.connectedPadsCount = this.countConnectedGamepads();
   }
 
   detach(): void {
@@ -151,9 +158,18 @@ export class GameEngine {
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('gamepadconnected', this.handleGamepadChange);
+    window.removeEventListener('gamepaddisconnected', this.handleGamepadChange);
     this.canvas = null;
     this.ctx = null;
   }
+
+  private handleGamepadChange = (): void => {
+    this.connectedPadsCount = this.countConnectedGamepads();
+    if (this.map) {
+      this.emitHud();
+    }
+  };
 
   private handleResize = (): void => {
     if (!this.canvas) return;
@@ -286,7 +302,7 @@ export class GameEngine {
       this.players.push({
         id: this.nextId++,
         slot: idx,
-        control: slot.control as 'p1' | 'p2' | 'ai',
+        control: slot.control as Exclude<PlayerControl, 'off'>,
         heroId: slot.heroId,
         x: px,
         z: Math.min(LANE_MAX_Z - 16, Math.max(LANE_MIN_Z + 16, pz)),
@@ -525,11 +541,14 @@ export class GameEngine {
     this.lastTs = ts;
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
+    this.pollGamepads();
+
     if (!this.paused) {
       this.update(dt);
     }
     this.render();
     this.justPressed.clear();
+    this.padJustPressed.clear();
     this.rafId = requestAnimationFrame(this.loop);
   };
 
@@ -793,23 +812,24 @@ export class GameEngine {
         if (this.keys.has('ArrowDown')) dz += 1;
       }
 
-      // Gamepad 0 support
-      const gp = this.getGamepad(0);
-      if (gp) {
-        if (Math.abs(gp.axes[0]) > 0.25) dx = gp.axes[0];
-        if (Math.abs(gp.axes[1]) > 0.25) dz = gp.axes[1];
+      // Auto-link Gamepad 0 to P1 if no explicit 'pad1' slot is assigned
+      const hasExplicitPad1 = this.players.some((pl) => pl.control === 'pad1');
+      const pad = hasExplicitPad1 ? null : this.readGamepadInput(0);
+      if (pad) {
+        if (Math.abs(pad.dx) > Math.abs(dx)) dx = pad.dx;
+        if (Math.abs(pad.dz) > Math.abs(dz)) dz = pad.dz;
       }
 
       const out = {
         dx: Math.max(-1, Math.min(1, dx)),
         dz: Math.max(-1, Math.min(1, dz)),
-        attack: this.justPressed.has('KeyJ') || this.touch.attack || !!gp?.buttons[0]?.pressed,
-        heavy: this.justPressed.has('KeyK') || this.touch.heavy || !!gp?.buttons[2]?.pressed,
-        magic: this.justPressed.has('KeyL') || this.touch.magic || !!gp?.buttons[3]?.pressed,
-        jump: this.justPressed.has('Space') || this.touch.jump || !!gp?.buttons[1]?.pressed,
-        block: this.keys.has('KeyU') || this.touch.block || !!gp?.buttons[4]?.pressed,
-        interact: this.justPressed.has('KeyE') || this.touch.interact,
-        horn: this.justPressed.has('KeyR'),
+        attack: this.justPressed.has('KeyJ') || this.touch.attack || !!pad?.attack,
+        heavy: this.justPressed.has('KeyK') || this.touch.heavy || !!pad?.heavy,
+        magic: this.justPressed.has('KeyL') || this.touch.magic || !!pad?.magic,
+        jump: this.justPressed.has('Space') || this.touch.jump || !!pad?.jump,
+        block: this.keys.has('KeyU') || this.touch.block || !!pad?.block,
+        interact: this.justPressed.has('KeyE') || this.touch.interact || !!pad?.interact,
+        horn: this.justPressed.has('KeyR') || !!pad?.horn,
       };
       // One-shot touch buttons reset
       this.touch.attack = false;
@@ -827,20 +847,45 @@ export class GameEngine {
       if (this.keys.has('ArrowRight')) dx += 1;
       if (this.keys.has('ArrowUp')) dz -= 1;
       if (this.keys.has('ArrowDown')) dz += 1;
-      const gp = this.getGamepad(1);
-      if (gp) {
-        if (Math.abs(gp.axes[0]) > 0.25) dx = gp.axes[0];
-        if (Math.abs(gp.axes[1]) > 0.25) dz = gp.axes[1];
+
+      const hasExplicitPad2 = this.players.some((pl) => pl.control === 'pad2');
+      const pad = hasExplicitPad2 ? null : this.readGamepadInput(1);
+      if (pad) {
+        if (Math.abs(pad.dx) > Math.abs(dx)) dx = pad.dx;
+        if (Math.abs(pad.dz) > Math.abs(dz)) dz = pad.dz;
       }
       return {
         dx: Math.max(-1, Math.min(1, dx)),
         dz: Math.max(-1, Math.min(1, dz)),
-        attack: this.justPressed.has('KeyZ') || this.justPressed.has('Numpad1') || !!gp?.buttons[0]?.pressed,
-        heavy: this.justPressed.has('KeyX') || this.justPressed.has('Numpad2') || !!gp?.buttons[2]?.pressed,
-        magic: this.justPressed.has('KeyC') || this.justPressed.has('Numpad3') || !!gp?.buttons[3]?.pressed,
-        jump: this.justPressed.has('ShiftRight') || this.justPressed.has('Numpad0') || !!gp?.buttons[1]?.pressed,
-        block: this.keys.has('KeyV') || !!gp?.buttons[4]?.pressed,
-        interact: this.justPressed.has('Enter'),
+        attack: this.justPressed.has('KeyZ') || this.justPressed.has('Numpad1') || !!pad?.attack,
+        heavy: this.justPressed.has('KeyX') || this.justPressed.has('Numpad2') || !!pad?.heavy,
+        magic: this.justPressed.has('KeyC') || this.justPressed.has('Numpad3') || !!pad?.magic,
+        jump: this.justPressed.has('ShiftRight') || this.justPressed.has('Numpad0') || !!pad?.jump,
+        block: this.keys.has('KeyV') || !!pad?.block,
+        interact: this.justPressed.has('Enter') || !!pad?.interact,
+        horn: !!pad?.horn,
+      };
+    }
+
+    if (
+      p.control === 'pad1' ||
+      p.control === 'pad2' ||
+      p.control === 'pad3' ||
+      p.control === 'pad4'
+    ) {
+      const idx =
+        p.control === 'pad1' ? 0 : p.control === 'pad2' ? 1 : p.control === 'pad3' ? 2 : 3;
+      const pad = this.readGamepadInput(idx);
+      if (pad) return pad;
+      return {
+        dx: 0,
+        dz: 0,
+        attack: false,
+        heavy: false,
+        magic: false,
+        jump: false,
+        block: false,
+        interact: false,
         horn: false,
       };
     }
@@ -849,12 +894,131 @@ export class GameEngine {
     return this.computeAiInput(p);
   }
 
-  private getGamepad(index: number): Gamepad | null {
+  private getGamepads(): (Gamepad | null)[] {
     try {
-      const pads = navigator.getGamepads?.();
-      return pads && pads[index] ? pads[index] : null;
+      const raw = navigator.getGamepads?.();
+      return raw ? Array.from(raw) : [];
     } catch {
-      return null;
+      return [];
+    }
+  }
+
+  private countConnectedGamepads(): number {
+    return this.getGamepads().filter((g) => !!g && g.connected).length;
+  }
+
+  private getGamepad(index: number): Gamepad | null {
+    const connected = this.getGamepads().filter((g): g is Gamepad => !!g && g.connected);
+    return connected[index] ?? null;
+  }
+
+  private pollGamepads(): void {
+    const connected = this.getGamepads().filter((g): g is Gamepad => !!g && g.connected);
+    if (connected.length !== this.connectedPadsCount) {
+      this.connectedPadsCount = connected.length;
+      if (this.map) this.emitHud();
+    }
+
+    for (let i = 0; i < Math.min(4, connected.length); i++) {
+      const gp = connected[i];
+      const prev = this.prevPadButtons.get(i) ?? [];
+      const cur: boolean[] = [];
+      const just = new Set<number>();
+
+      for (let b = 0; b < gp.buttons.length; b++) {
+        const pressed = !!gp.buttons[b]?.pressed || (gp.buttons[b]?.value ?? 0) > 0.5;
+        cur.push(pressed);
+        if (pressed && !prev[b]) {
+          just.add(b);
+        }
+      }
+      this.prevPadButtons.set(i, cur);
+      this.padJustPressed.set(i, just);
+
+      // Start (9) toggles Pause from any connected gamepad
+      if (just.has(9) && !this.ended) {
+        this.togglePause();
+      }
+      // Back / Select (8) eats a healing carrot when playing
+      if (just.has(8) && !this.paused && !this.ended) {
+        this.eatStockCarrot();
+      }
+    }
+  }
+
+  private readGamepadInput(index: number): {
+    dx: number;
+    dz: number;
+    attack: boolean;
+    heavy: boolean;
+    magic: boolean;
+    jump: boolean;
+    block: boolean;
+    interact: boolean;
+    horn: boolean;
+  } | null {
+    const gp = this.getGamepad(index);
+    if (!gp) return null;
+    const just = this.padJustPressed.get(index);
+    const deadzone = 0.24;
+
+    let dx = 0;
+    let dz = 0;
+    const ax = gp.axes[0] ?? 0;
+    const ay = gp.axes[1] ?? 0;
+    if (Math.abs(ax) > deadzone) {
+      dx = (Math.sign(ax) * (Math.abs(ax) - deadzone)) / (1 - deadzone);
+    }
+    if (Math.abs(ay) > deadzone) {
+      dz = (Math.sign(ay) * (Math.abs(ay) - deadzone)) / (1 - deadzone);
+    }
+
+    // D-Pad support (standard mapping: 12 up, 13 down, 14 left, 15 right)
+    if (gp.buttons[14]?.pressed) dx = -1;
+    if (gp.buttons[15]?.pressed) dx = 1;
+    if (gp.buttons[12]?.pressed) dz = -1;
+    if (gp.buttons[13]?.pressed) dz = 1;
+
+    return {
+      dx: Math.max(-1, Math.min(1, dx)),
+      dz: Math.max(-1, Math.min(1, dz)),
+      attack: !!just?.has(0), // A / Cross
+      jump: !!just?.has(1), // B / Circle
+      heavy: !!just?.has(2), // X / Square
+      magic: !!just?.has(3), // Y / Triangle
+      block: !!gp.buttons[4]?.pressed || (gp.buttons[6]?.value ?? 0) > 0.35, // LB / LT
+      interact: !!just?.has(5), // RB
+      horn: !!just?.has(7), // RT
+    };
+  }
+
+  private rumbleForControl(
+    control: Exclude<PlayerControl, 'off'>,
+    strong: number,
+    weak: number,
+    durationMs: number,
+  ): void {
+    let idx = -1;
+    if (control === 'pad1') idx = 0;
+    else if (control === 'pad2') idx = 1;
+    else if (control === 'pad3') idx = 2;
+    else if (control === 'pad4') idx = 3;
+    else if (control === 'p1' && !this.players.some((pl) => pl.control === 'pad1')) idx = 0;
+    else if (control === 'p2' && !this.players.some((pl) => pl.control === 'pad2')) idx = 1;
+    if (idx < 0) return;
+    const gp = this.getGamepad(idx);
+    const act = gp?.vibrationActuator as
+      | { playEffect?: (type: string, opts: { duration: number; strongMagnitude: number; weakMagnitude: number }) => Promise<unknown> }
+      | undefined;
+    if (!act?.playEffect) return;
+    try {
+      void act.playEffect('dual-rumble', {
+        duration: durationMs,
+        strongMagnitude: Math.min(1, strong),
+        weakMagnitude: Math.min(1, weak),
+      });
+    } catch {
+      // Ignore browsers without dual-rumble support
     }
   }
 
@@ -1514,8 +1678,10 @@ export class GameEngine {
     if (heavy || isMagic) {
       this.hitstopTimer = Math.max(this.hitstopTimer, 0.032);
       this.addShake(heavy ? 6.5 : 4);
+      if (attacker) this.rumbleForControl(attacker.control, heavy ? 0.55 : 0.35, heavy ? 0.7 : 0.5, heavy ? 110 : 85);
     } else {
       this.addShake(2.2);
+      if (attacker) this.rumbleForControl(attacker.control, 0.15, 0.3, 55);
     }
 
     if (e.hp <= 0) {
@@ -1760,6 +1926,7 @@ export class GameEngine {
     if (p.state === 'block') {
       this.audio.playBlock();
       this.spawnText(p.x, p.z - 84, 'BLOK!', '#fde047', 16);
+      this.rumbleForControl(p.control, 0.2, 0.45, 70);
       p.invulnTimer = 0.25;
       return;
     }
@@ -1771,6 +1938,7 @@ export class GameEngine {
     p.vx = (p.x >= sourceX ? 1 : -1) * 180;
     this.audio.playHit(true);
     this.addShake(5.5);
+    this.rumbleForControl(p.control, 0.65, 0.55, 140);
     this.spawnText(p.x, p.z - 86, `-${dmg}`, '#f87171', 20);
 
     if (p.hp <= 0) {
@@ -2222,6 +2390,7 @@ export class GameEngine {
       carrotStock: this.carrotStock,
       isArena: !!this.map.isArena,
       paused: this.paused,
+      gamepadsConnected: this.connectedPadsCount,
     });
   }
 }

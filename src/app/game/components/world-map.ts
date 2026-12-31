@@ -219,6 +219,7 @@ import { SaveStore } from '../save';
             <div class="mt-auto pt-2 space-y-2">
               <button
                 type="button"
+                data-gp-primary
                 (click)="playMap(m)"
                 [disabled]="!isUnlocked(m)"
                 class="comic-btn w-full py-3.5 rounded-2xl bg-[#e54337] text-white font-display font-bold text-lg flex items-center justify-center gap-2"

@@ -28,6 +28,7 @@ export const HEROES: HeroDef[] = [
     magicDesc: 'Pálí čerty i kostlivce na dálku žhavým plamenem.',
     styleDesc: 'Vyvážený bojovník na blízko i na dálku',
     baseStats: { strength: 5, magic: 5, defense: 5, speed: 5 },
+    cost: 0,
   },
   {
     id: 'blue',
@@ -44,6 +45,8 @@ export const HEROES: HeroDef[] = [
     magicDesc: 'Zmrazí nepřátele do kostky ledu a zpomalí davy.',
     styleDesc: 'Ideální na zpomalení velkých skupin',
     baseStats: { strength: 4, magic: 6, defense: 5, speed: 5 },
+    cost: 350,
+    unlockHint: 'Odemkni za 350 zlata a zmrazuj celé davy nepřátel.',
   },
   {
     id: 'green',
@@ -60,6 +63,8 @@ export const HEROES: HeroDef[] = [
     magicDesc: 'Sesílá jedovatý mrak a sprchu mrkví, postupně ubírá životy.',
     styleDesc: 'Skvělý proti odolným bossům',
     baseStats: { strength: 6, magic: 5, defense: 5, speed: 4 },
+    cost: 600,
+    unlockHint: 'Odemkni za 600 zlata pro jedovatý déšť mrkví.',
   },
   {
     id: 'yellow',
@@ -76,6 +81,8 @@ export const HEROES: HeroDef[] = [
     magicDesc: 'Přeskakuje mezi několika kostlivci a čerty najednou.',
     styleDesc: 'Nejrychlejší králíček s dlouhými komby',
     baseStats: { strength: 4, magic: 5, defense: 4, speed: 7 },
+    cost: 850,
+    unlockHint: 'Odemkni za 850 zlata pro blesková komba.',
   },
   {
     id: 'pink',
@@ -92,8 +99,9 @@ export const HEROES: HeroDef[] = [
     magicDesc: 'Odhazuje nepřátele a léčí všechny králíčky v okolí!',
     styleDesc: 'Podpůrná a zábavná postava',
     baseStats: { strength: 4, magic: 7, defense: 4, speed: 6 },
+    cost: 1200,
     secret: true,
-    unlockHint: 'Odemkne se po poražení Pekelného Krále, za 1000 zlata nebo tajným kliknutím na Zlatou mrkev!',
+    unlockHint: 'Odemkne se po poražení Pekelného Krále, za 1200 zlata nebo tajným kliknutím na Zlatou mrkev!',
   },
 ];
 

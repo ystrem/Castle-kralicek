@@ -108,6 +108,7 @@ export interface HeroDef {
   magicDesc: string;
   styleDesc: string;
   baseStats: HeroStats;
+  cost?: number;
   secret?: boolean;
   unlockHint?: string;
 }
@@ -191,9 +192,11 @@ export interface MapDef {
   hazards?: 'logs' | 'poison' | 'cannons' | 'avalanche' | 'steam' | 'meteors' | 'lava';
 }
 
+export type PlayerControl = 'p1' | 'p2' | 'pad1' | 'pad2' | 'pad3' | 'pad4' | 'ai' | 'off';
+
 export interface PlayerSlotConfig {
   slotIndex: number; // 0..3
-  control: 'p1' | 'p2' | 'ai' | 'off';
+  control: PlayerControl;
   heroId: HeroId;
 }
 
@@ -238,7 +241,7 @@ export interface HudPlayerSnapshot {
   alive: boolean;
   buffTimer: number;
   riding: boolean;
-  control: 'p1' | 'p2' | 'ai';
+  control: Exclude<PlayerControl, 'off'>;
   petId: PetId | null;
   reviveProgress: number;
 }
@@ -266,6 +269,7 @@ export interface HudSnapshot {
   carrotStock: number;
   isArena: boolean;
   paused: boolean;
+  gamepadsConnected: number;
 }
 
 export interface CutsceneSlide {

@@ -35,7 +35,7 @@ function createDefaultSave(): SaveData {
     gold: 60,
     unlockedMaps: 1,
     completedMaps: [],
-    unlockedHeroes: ['red', 'blue', 'green', 'yellow'],
+    unlockedHeroes: ['red'],
     unlockedPets: [],
     unlockedWeapons: [
       'short_sword',
@@ -172,13 +172,27 @@ export class SaveStore {
     });
   }
 
-  unlockPinkHero(spendGold = false): boolean {
+  buyHero(heroId: HeroId): boolean {
     const cur = this.state();
-    if (cur.unlockedHeroes.includes('pink')) return false;
-    if (spendGold && cur.gold < 1000) return false;
+    if (cur.unlockedHeroes.includes(heroId)) return false;
+    const cost = HERO_MAP[heroId]?.cost ?? 0;
+    if (cur.gold < cost) return false;
     this.persist({
       ...cur,
-      gold: spendGold ? cur.gold - 1000 : cur.gold,
+      gold: cur.gold - cost,
+      unlockedHeroes: [...cur.unlockedHeroes, heroId],
+    });
+    return true;
+  }
+
+  unlockPinkHero(spendGold = false): boolean {
+    if (spendGold) {
+      return this.buyHero('pink');
+    }
+    const cur = this.state();
+    if (cur.unlockedHeroes.includes('pink')) return false;
+    this.persist({
+      ...cur,
       unlockedHeroes: [...cur.unlockedHeroes, 'pink'],
     });
     return true;
