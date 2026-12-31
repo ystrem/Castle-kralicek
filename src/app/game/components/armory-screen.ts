@@ -60,6 +60,8 @@ import { PetAvatar } from './pet-avatar';
                 <div class="text-xs font-semibold opacity-80 truncate">
                   @if (unlocked) {
                     Úr. {{ hs.level }} · Volné body: {{ hs.statPoints }}
+                  } @else if (h.cost) {
+                    Koupit: {{ h.cost }} zlata
                   } @else {
                     Tajná postava
                   }

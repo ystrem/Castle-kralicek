@@ -225,6 +225,7 @@ export interface SaveData {
   seenEnding: boolean;
   muted: boolean;
   musicEnabled: boolean;
+  heroShopV2?: boolean;
 }
 
 export interface HudPlayerSnapshot {

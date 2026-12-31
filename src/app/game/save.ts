@@ -59,6 +59,7 @@ function createDefaultSave(): SaveData {
     seenEnding: false,
     muted: false,
     musicEnabled: true,
+    heroShopV2: true,
   };
 }
 
@@ -74,9 +75,14 @@ export class SaveStore {
       if (!raw) return createDefaultSave();
       const parsed = JSON.parse(raw) as Partial<SaveData>;
       const base = createDefaultSave();
-      return {
+      const migratedHeroes = parsed.heroShopV2
+        ? (parsed.unlockedHeroes ?? ['red'])
+        : ['red', ...(parsed.unlockedHeroes?.includes('pink') ? ['pink'] : [])];
+      const next: SaveData = {
         ...base,
         ...parsed,
+        unlockedHeroes: migratedHeroes as HeroId[],
+        heroShopV2: true,
         heroes: {
           red: { ...base.heroes.red, ...parsed.heroes?.red, stats: { ...base.heroes.red.stats, ...parsed.heroes?.red?.stats } },
           blue: { ...base.heroes.blue, ...parsed.heroes?.blue, stats: { ...base.heroes.blue.stats, ...parsed.heroes?.blue?.stats } },
@@ -85,6 +91,14 @@ export class SaveStore {
           pink: { ...base.heroes.pink, ...parsed.heroes?.pink, stats: { ...base.heroes.pink.stats, ...parsed.heroes?.pink?.stats } },
         },
       };
+      if (!parsed.heroShopV2) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      return next;
     } catch {
       return createDefaultSave();
     }

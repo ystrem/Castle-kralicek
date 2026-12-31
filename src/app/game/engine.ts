@@ -220,7 +220,9 @@ export class GameEngine {
 
   eatStockCarrot(): void {
     if (this.paused || this.ended || this.carrotStock <= 0) return;
-    const target = this.players.find((p) => p.control === 'p1' && p.alive);
+    const target =
+      this.players.find((p) => (p.control === 'p1' || p.control === 'pad1') && p.alive) ??
+      this.players.find((p) => p.alive);
     if (!target) return;
     this.carrotStock -= 1;
     const heal = Math.round(target.maxHp * 0.38);
